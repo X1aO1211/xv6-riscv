@@ -20,8 +20,15 @@ main(void)
     mknod("console", CONSOLE, 0);
     open("console", O_RDWR);
   }
+  
   dup(0);  // stdout
   dup(0);  // stderr
+
+  // Ensure /dev/sieve exists (our read-only broker device)
+  if (open("dev/sieve", O_RDONLY) < 0) {
+    mkdir("dev");                         // ok if it already exists
+    mknod("dev/sieve", SIEVE, 0);         // SIEVE major must match kernel/file.h
+  }
 
   for(;;){
     printf("init: starting sh\n");
