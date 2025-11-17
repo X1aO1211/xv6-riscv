@@ -15,6 +15,12 @@
 #include "fs.h"
 #include "buf.h"
 #include "virtio.h"
+#include "proc.h"
+#include "sieve.h"
+
+__attribute__((weak)) void sieve_push(const struct dma_event *ev) { (void)ev; }
+__attribute__((weak)) uint64 sieve_next_seq(void) { return 0; }
+
 
 // the address of virtio mmio register r.
 #define R(r) ((volatile uint32 *)(VIRTIO0 + (r)))
@@ -277,6 +283,22 @@ virtio_disk_rw(struct buf *b, int write)
   disk.avail->idx += 1; // not % NUM ...
 
   __sync_synchronize();
+  
+  //printf("[sieve] DMA-intent: %s addr=%p len=%d blk=%d\n",write ? "DEV_READS_MEM" : "DEV_WRITES_MEM",b->data, BSIZE, b->blockno);  
+
+  struct proc *p = myproc();
+  struct dma_event ev = {
+    .seqno   = sieve_next_seq(),
+    .ts_emit = r_time(),                // timestamp
+    .dev_id  = 1,                       // virtio-blk
+    .dir     = write ? DEV_READS_MEM : DEV_WRITES_MEM,
+    .len     = BSIZE,
+    .addr    = (uint64)b->data,
+    .pid     = p ? p->pid : -1,
+    .blkno   = b->blockno,
+  };
+  if (p) safestrcpy(ev.proc_name, p->name, sizeof(ev.proc_name));
+  sieve_push(&ev);
 
   *R(VIRTIO_MMIO_QUEUE_NOTIFY) = 0; // value is queue number
 
