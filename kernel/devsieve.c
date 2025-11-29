@@ -1,16 +1,17 @@
 // kernel/devsieve.c
+// driver
 #include "types.h"
 #include "param.h"
 #include "spinlock.h"
-#include "sleeplock.h"   // must be before file.h
-#include "fs.h"          // NDIRECT etc. used by file.h
-#include "file.h"        // devsw[], struct devsw, CONSOLE/SIEVE/NDEV
+#include "sleeplock.h"
+#include "fs.h"
+#include "file.h"
 #include "riscv.h"
 #include "defs.h"
 #include "proc.h"
 #include "sieve.h"
 
-#define EV_RING  256  // number of buffered events (tune as you like)
+#define EV_RING  256  // number of buffered events
 
 static int sieveread(int user_dst, uint64 dst, int n);
 
@@ -24,6 +25,7 @@ static struct {
 
 static int inited = 0;
 
+//similar to console.c
 static void
 sieveinit(void)
 {
@@ -34,10 +36,10 @@ sieveinit(void)
   // register read handler in devsw
   extern struct devsw devsw[];
   devsw[SIEVE].read  = sieveread;
-  devsw[SIEVE].write = 0;        // read-only device
+  devsw[SIEVE].write = 0;
 }
 
-// Atomically generate next seqno.
+// generate next seq num
 uint64
 sieve_next_seq(void)
 {
@@ -45,7 +47,8 @@ sieve_next_seq(void)
   return __sync_fetch_and_add(&seq, 1);
 }
 
-// Push a new event into the ring; wake any sleepers.
+// push a new event into the ring
+// sleep if buffer empty
 void
 sieve_push(const struct dma_event *ev)
 {
@@ -53,6 +56,7 @@ sieve_push(const struct dma_event *ev)
 
   acquire(&sieve.lock);
   uint32 n = sieve.tail - sieve.head;
+  //check if buffer is full
   if (n >= EV_RING) {
     // drop the oldest one
     sieve.head++;

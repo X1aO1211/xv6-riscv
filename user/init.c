@@ -1,4 +1,5 @@
 // init: The initial user-level program
+// pid1 
 
 #include "kernel/types.h"
 #include "kernel/stat.h"
@@ -24,10 +25,10 @@ main(void)
   dup(0);  // stdout
   dup(0);  // stderr
 
-  // Ensure /dev/sieve exists (our read-only broker device)
+  //create device node
   if (open("dev/sieve", O_RDONLY) < 0) {
-    mkdir("dev");                         // ok if it already exists
-    mknod("dev/sieve", SIEVE, 0);         // SIEVE major must match kernel/file.h
+    mkdir("dev");
+    mknod("dev/sieve", SIEVE, 0);
   }
 
   for(;;){

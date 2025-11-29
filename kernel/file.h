@@ -38,4 +38,4 @@ struct devsw {
 extern struct devsw devsw[];
 
 #define CONSOLE 1
-#define SIEVE   2
+#define SIEVE   2 //device major number

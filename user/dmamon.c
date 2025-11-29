@@ -1,3 +1,4 @@
+//open and read dev/sieve in background
 #include "kernel/types.h"
 #include "kernel/stat.h"
 #include "user/user.h"
@@ -10,14 +11,14 @@ int main(void) {
   struct dma_event ev;
   while (read(fd, &ev, sizeof ev) == sizeof ev) {
     printf("seq=%d ts=%d pid=%d name=%s dir=%s blk=%d len=%d addr=%p\n",
-           (int)ev.seqno,                 // cast: xv6 printf lacks %ld
+           (int)ev.seqno,                 
            (int)ev.ts_emit,
            ev.pid,
-           ev.proc_name,                  // <-- plain %s (NO %-16s)
+           ev.proc_name,                  
            ev.dir == DEV_READS_MEM ? "READS_MEM" : "WRITES_MEM",
            ev.blkno,
            ev.len,
-           (void*)(uint64)ev.addr);       // cast to void* for %p
+           (void*)(uint64)ev.addr);
   }
   close(fd);
   exit(0);

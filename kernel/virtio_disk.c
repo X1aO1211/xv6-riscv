@@ -288,7 +288,7 @@ virtio_disk_rw(struct buf *b, int write)
 
   struct proc *p = myproc();
   struct dma_event ev = {
-    .seqno   = sieve_next_seq(),
+    .seqno   = sieve_next_seq(),        //sequence number
     .ts_emit = r_time(),                // timestamp
     .dev_id  = 1,                       // virtio-blk
     .dir     = write ? DEV_READS_MEM : DEV_WRITES_MEM,
@@ -298,7 +298,7 @@ virtio_disk_rw(struct buf *b, int write)
     .blkno   = b->blockno,
   };
   if (p) safestrcpy(ev.proc_name, p->name, sizeof(ev.proc_name));
-  sieve_push(&ev);
+  sieve_push(&ev);//push event buffer
 
   *R(VIRTIO_MMIO_QUEUE_NOTIFY) = 0; // value is queue number
 
