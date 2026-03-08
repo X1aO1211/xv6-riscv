@@ -1,22 +1,31 @@
+// kernel/sieve.h
 #ifndef SIEVE_H
 #define SIEVE_H
+
 #include "types.h"
 
-enum { DEV_READS_MEM = 0, DEV_WRITES_MEM = 1 };
-
-//event structure
-struct dma_event {
-  uint64 seqno, ts_emit;
-  uint16 dev_id;         // 1 = virtio-blk
-  uint8  dir;            // DEV_READS_MEM / DEV_WRITES_MEM
-  uint32 len;
-  uint64 addr;           // kernel buffer address
-  int    pid;            
-  char   proc_name[16];  // myproc()->name
-  uint32 blkno;          // block number
+enum {
+  DEV_READS_MEM = 0,
+  DEV_WRITES_MEM = 1,
 };
 
-// broker API for virtio_disk.c
+enum {
+  DMA_ISSUE = 0,
+  DMA_COMPLETE = 1,
+};
+
+struct dma_event {
+  uint64 seqno;
+  uint64 ts_emit;
+  int    pid;
+  char   proc_name[16];
+  int    dir;
+  uint   blkno;
+  uint   len;
+  uint64 addr;
+  int    etype;   // ISSUE or COMPLETE
+};
+
 void   sieve_push(const struct dma_event *ev);
 uint64 sieve_next_seq(void);
 
