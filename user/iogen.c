@@ -9,9 +9,9 @@ static void
 usage(void)
 {
     printf("usage:\n");
-    printf("  iogen write <blocks> [file]\n");
-    printf("  iogen read  <blocks> [file]\n");
-    printf("  iogen rw    <blocks> [file]\n");
+    printf("  iogen write <blocks> [file] [repeat]\n");
+    printf("  iogen read  <blocks> [file] [repeat]\n");
+    printf("  iogen rw    <blocks> [file] [repeat]\n");
     exit(1);
 }
 
@@ -20,35 +20,37 @@ fillbuf(char *buf, int n, int seed)
 {
     int i;
     for (i = 0; i < n; i++)
-    {
         buf[i] = 'A' + ((i + seed) % 26);
-    }
 }
 
 static void
-do_write(char *file, int blocks)
+print_result(char *phase, char *file, int blocks_req, int bytes_done, int start, int end, int iter)
+{
+    printf("IOGEN phase=%s iter=%d file=%s blocks=%d bytes=%d start=%d end=%d ticks=%d\n",
+           phase, iter, file, blocks_req, bytes_done, start, end, end - start);
+}
+
+static void
+do_write_once(char *file, int blocks, int iter)
 {
     int fd;
     int i, n;
-    char buf[BSIZE];
     int start, end;
+    char buf[BSIZE];
 
-    unlink(file); // make sure we start fresh
+    unlink(file);   // start fresh each time
     fd = open(file, O_CREATE | O_RDWR);
-    if (fd < 0)
-    {
+    if (fd < 0) {
         printf("iogen: open %s failed\n", file);
         exit(1);
     }
 
     start = uptime();
 
-    for (i = 0; i < blocks; i++)
-    {
+    for (i = 0; i < blocks; i++) {
         fillbuf(buf, BSIZE, i);
         n = write(fd, buf, BSIZE);
-        if (n != BSIZE)
-        {
+        if (n != BSIZE) {
             printf("iogen: short write at block %d (n=%d)\n", i, n);
             close(fd);
             exit(1);
@@ -58,54 +60,50 @@ do_write(char *file, int blocks)
     close(fd);
     end = uptime();
 
-    printf("iogen write: file=%s blocks=%d bytes=%d ticks=%d\n",
-           file, blocks, blocks * BSIZE, end - start);
+    print_result("write", file, blocks, blocks * BSIZE, start, end, iter);
 }
 
 static void
-do_read(char *file, int blocks)
+do_read_once(char *file, int blocks, int iter)
 {
     int fd;
     int i, n;
-    char buf[BSIZE];
     int start, end;
     int total = 0;
+    char buf[BSIZE];
 
     fd = open(file, O_RDONLY);
-    if (fd < 0)
-    {
+    if (fd < 0) {
         printf("iogen: open %s failed\n", file);
         exit(1);
     }
 
     start = uptime();
 
-    for (i = 0; i < blocks; i++)
-    {
+    for (i = 0; i < blocks; i++) {
         n = read(fd, buf, BSIZE);
-        if (n < 0)
-        {
+        if (n < 0) {
             printf("iogen: read failed at block %d\n", i);
             close(fd);
             exit(1);
         }
         if (n == 0)
-        {
-            break; // EOF
-        }
+            break;   // EOF
         total += n;
     }
 
     close(fd);
     end = uptime();
 
-    printf("iogen read:  file=%s req_blocks=%d bytes=%d ticks=%d\n",
-           file, blocks, total, end - start);
+    print_result("read", file, blocks, total, start, end, iter);
 }
 
-int main(int argc, char *argv[])
+int
+main(int argc, char *argv[])
 {
     int blocks;
+    int repeat = 1;
+    int i;
     char *mode;
     char *file;
 
@@ -122,21 +120,24 @@ int main(int argc, char *argv[])
     else
         file = "iogen.dat";
 
-    if (strcmp(mode, "write") == 0)
-    {
-        do_write(file, blocks);
+    if (argc >= 5) {
+        repeat = atoi(argv[4]);
+        if (repeat <= 0)
+            usage();
     }
-    else if (strcmp(mode, "read") == 0)
-    {
-        do_read(file, blocks);
-    }
-    else if (strcmp(mode, "rw") == 0)
-    {
-        do_write(file, blocks);
-        do_read(file, blocks);
-    }
-    else
-    {
+
+    if (strcmp(mode, "write") == 0) {
+        for (i = 1; i <= repeat; i++)
+            do_write_once(file, blocks, i);
+    } else if (strcmp(mode, "read") == 0) {
+        for (i = 1; i <= repeat; i++)
+            do_read_once(file, blocks, i);
+    } else if (strcmp(mode, "rw") == 0) {
+        for (i = 1; i <= repeat; i++) {
+            do_write_once(file, blocks, i);
+            do_read_once(file, blocks, i);
+        }
+    } else {
         usage();
     }
 

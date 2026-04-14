@@ -11,7 +11,7 @@
 #include "proc.h"
 #include "sieve.h"
 
-#define EV_RING  256  // number of buffered events
+#define EV_RING  1024  // number of buffered events
 
 static int sieveread(int user_dst, uint64 dst, int n);
 
