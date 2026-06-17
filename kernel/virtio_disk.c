@@ -21,8 +21,26 @@
 __attribute__((weak)) void sieve_push(const struct dma_event *ev) { (void)ev; }
 __attribute__((weak)) uint64 sieve_next_seq(void) { return 0; }
 
+int broker_on = 1;
+
 // the address of virtio mmio register r.
 #define R(r) ((volatile uint32 *)(VIRTIO0 + (r)))
+
+//abnormal-case demo
+#define ABNORMAL_DELAY_DEMO 0
+#define ABNORMAL_DELAY_TICKS 50000
+
+#if ABNORMAL_DELAY_DEMO
+static int abnormal_demo_triggered = 0;
+
+static void
+delay_ticks(uint64 ticks)
+{
+  uint64 start = r_time();
+  while (r_time() - start < ticks)
+    ;
+}
+#endif
 
 static struct disk
 {
@@ -292,28 +310,29 @@ void virtio_disk_rw(struct buf *b, int write)
 
   __sync_synchronize();
 
+  if (broker_on){
   // printf("[sieve] DMA-intent: %s addr=%p len=%d blk=%d\n",write ? "DEV_READS_MEM" : "DEV_WRITES_MEM",b->data, BSIZE, b->blockno);
+    struct proc *p = myproc();
 
-  struct proc *p = myproc();
+    struct dma_event ev = {
+        .seqno = sieve_next_seq(),
+        .ts_emit = r_time(),
+        .pid = p ? p->pid : -1,
+        .dir = write ? DEV_READS_MEM : DEV_WRITES_MEM,
+        .blkno = b->blockno,
+        .len = BSIZE,
+        .addr = (uint64)b->data,
+        .etype = DMA_ISSUE,
+    };
+    if (p)
+      safestrcpy(ev.proc_name, p->name, sizeof(ev.proc_name));
+    else
+      safestrcpy(ev.proc_name, "kernel", sizeof(ev.proc_name));
 
-  struct dma_event ev = {
-      .seqno = sieve_next_seq(),
-      .ts_emit = r_time(),
-      .pid = p ? p->pid : -1,
-      .dir = write ? DEV_READS_MEM : DEV_WRITES_MEM,
-      .blkno = b->blockno,
-      .len = BSIZE,
-      .addr = (uint64)b->data,
-      .etype = DMA_ISSUE,
-  };
-  if (p)
-    safestrcpy(ev.proc_name, p->name, sizeof(ev.proc_name));
-  else
-    safestrcpy(ev.proc_name, "kernel", sizeof(ev.proc_name));
-
-  /* save a copy so COMPLETE can reuse the same seqno and metadata */
-  disk.info[idx[0]].issue = ev;
-  sieve_push(&ev);
+    /* save a copy so COMPLETE can reuse the same seqno and metadata */
+    disk.info[idx[0]].issue = ev;
+    sieve_push(&ev);
+  }
 
   *R(VIRTIO_MMIO_QUEUE_NOTIFY) = 0; // value is queue number
 
@@ -349,11 +368,27 @@ void virtio_disk_intr()
 
     struct buf *b = disk.info[id].b;
 
-    // emit COMPLETE using the original ISSUE metadata
-    struct dma_event ev = disk.info[id].issue;
-    ev.ts_emit = r_time();
-    ev.etype = DMA_COMPLETE;
-    sieve_push(&ev);
+    if(broker_on){
+      // emit COMPLETE using the original ISSUE metadata
+      struct dma_event ev = disk.info[id].issue;
+
+      #if ABNORMAL_DELAY_DEMO
+      if (!abnormal_demo_triggered &&
+          ev.proc_name[0] == 'i' &&
+          ev.proc_name[1] == 'o' &&
+          ev.proc_name[2] == 'g' &&
+          ev.proc_name[3] == 'e' &&
+          ev.proc_name[4] == 'n' &&
+          ev.proc_name[5] == '\0') {
+        abnormal_demo_triggered = 1;
+        delay_ticks(ABNORMAL_DELAY_TICKS);
+      }
+      #endif
+
+      ev.ts_emit = r_time();
+      ev.etype = DMA_COMPLETE;
+      sieve_push(&ev);
+    }
 
     b->disk = 0; // disk is done with buf
     wakeup(b);
