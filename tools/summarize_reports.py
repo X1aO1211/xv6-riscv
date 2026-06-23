@@ -220,7 +220,6 @@ def compare_groups(normal_rows, abnormal_rows, out_csv):
 
 
 if __name__ == "__main__":
-    # adjust these patterns if your filenames are different
     normal_paths = glob.glob("analyzer_report_normal_*.txt")
     abnormal_paths = glob.glob("analyzer_report_abnormal_*.txt")
 
